@@ -11,7 +11,7 @@ with open("prompt.txt", "r", encoding="utf-8") as prompt_file:
     SCHEMA_PROMPT = prompt_file.read()
 
 llm = Llama(
-    model_path="Phi-4-mini.gguf",
+    model_path="microsoft_Phi-4-mini-instruct-Q4_K_M.gguf",
     n_ctx=2048,
     n_threads=4,
     verbose=False,
