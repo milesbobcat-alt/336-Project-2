@@ -1,0 +1,105 @@
+(venv) C:\Users\ketha\OneDrive\Desktop\College\SEM-5\Princi Info and DM\Project - 3>python database_llm.py
+iLab username: knr58
+iLab password:
+PostgreSQL username: knr58
+PostgreSQL password:
+
+Ask a natural-language question about the database.
+Type exactly 'exit' to quit.
+
+Question: How many applications are in the database?
+
+Generating SQL...
+
+Generated SQL:
+SELECT COUNT(*) FROM p2_application;
+
+Database results:
+ count
+349563
+
+
+Answer:
+349563 applications are in the database.
+
+Question: Show the number of applications for each loan purpose.
+
+Generating SQL...
+
+Generated SQL:
+SELECT loan_purpose_name, COUNT(*) AS application_count
+FROM p2_application
+JOIN p2_loan_purpose ON p2_application.loan_purpose = p2_loan_purpose.loan_purpose
+GROUP BY loan_purpose_name
+ORDER BY application_count DESC;
+
+Database results:
+loan_purpose_name  application_count
+    Home purchase             184956
+      Refinancing             139078
+ Home improvement              25529
+
+
+Answer:
+Answer:
+Home purchase: 184956, Refinancing: 139078, Home improvement: 25529
+
+Question: What is the most common loan denial reason?
+
+Generating SQL...
+
+Generated SQL:
+SELECT denial_reason_name, COUNT(*) AS count
+FROM p2_application_denial
+JOIN p2_denial_reason ON p2_application_denial.denial_reason = p2_denial_reason.denial_reason
+GROUP BY denial_reason_name
+ORDER BY count DESC
+LIMIT 1;
+
+Database results:
+  denial_reason_name  count
+Debt-to-income ratio  11821
+
+
+Answer:
+The most common loan denial reason is Debt-to-income ratio.
+
+Question: How many mortgages have a loan value greater than the applicant income?
+
+Generating SQL...
+
+Generated SQL:
+SELECT COUNT(*)
+FROM p2_application
+WHERE loan_amount_000s > applicant_income_000s;
+
+Database results:
+ count
+260878
+
+
+Answer:
+260878 mortgages have a loan value greater than the applicant income.
+
+Question: Which loan purpose has the highest number of applications?
+
+Generating SQL...
+
+Generated SQL:
+SELECT loan_purpose_name, COUNT(*) AS application_count
+FROM p2_application
+JOIN p2_loan_purpose ON p2_application.loan_purpose = p2_loan_purpose.loan_purpose
+GROUP BY loan_purpose_name
+ORDER BY application_count DESC
+LIMIT 1;
+
+Database results:
+loan_purpose_name  application_count
+    Home purchase             184956
+
+
+Answer:
+Home purchase
+
+Question: exit
+Goodbye.
