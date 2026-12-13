@@ -2,7 +2,7 @@
 
 import getpass
 import re
-
+import json
 import paramiko
 from llama_cpp import Llama
 
@@ -111,38 +111,52 @@ Return the query using exactly this format:
     return extract_sql(generated_text)
 
 
-def run_query_via_ssh(username, password, sql_query):
-    client = paramiko.SSHClient()
-    client.load_system_host_keys()
-    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+def run_query_via_ssh(username, password, sql_query, db_user, db_password):
+    ssh = paramiko.SSHClient()
+    ssh.load_system_host_keys()
+    ssh.set_missing_host_key_policy(paramiko.RejectPolicy())
 
     try:
-        client.connect(
+        ssh.connect(
             hostname="ilab.cs.rutgers.edu",
             username=username,
             password=password,
-            timeout=10,
+            timeout=10
         )
 
-        command = "timeout 30 python3 ilab_script.py"
+        command = (
+            "cd ~/project3 && "
+            "source venv/bin/activate && "
+            "python ilab_script.py"
+        )
 
-        stdin, stdout, stderr = client.exec_command(command)
-        stdin.write(sql_query)
+        stdin, stdout, stderr = ssh.exec_command(command)
+
+        payload = {
+            "query": sql_query,
+            "db_user": db_user,
+            "db_password": db_password
+        }
+
+        stdin.write(json.dumps(payload) + "\n")
+        stdin.flush()
         stdin.channel.shutdown_write()
 
-        output = stdout.read().decode("utf-8")
-        error = stderr.read().decode("utf-8")
+        output = stdout.read().decode()
+        error = stderr.read().decode()
+        exit_code = stdout.channel.recv_exit_status()
 
-        if error.strip():
-            raise RuntimeError(error.strip())
+        if exit_code != 0:
+            raise Exception(error or output or "Remote query failed")
 
-        if not output.strip():
-            raise RuntimeError("The iLab script returned no output.")
+        if "Error:" in output:
+            raise Exception(output)
 
         return output
 
     finally:
-        client.close()
+        ssh.close()
+
 
 
 def explain_results(question, sql_query, table_output):
@@ -174,6 +188,9 @@ def main():
     username = input("iLab username: ").strip()
     password = getpass.getpass("iLab password: ")
 
+    db_user = input("PostgreSQL username: ")
+    db_password = getpass.getpass("PostgreSQL password: ")
+
     print(
         "\nAsk a natural-language question about the database."
         "\nType exactly 'exit' to quit."
@@ -200,6 +217,8 @@ def main():
                 username,
                 password,
                 sql_query,
+                db_user,
+                db_password
             )
 
             print("\nDatabase results:")
