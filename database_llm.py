@@ -12,7 +12,7 @@ with open("prompt.txt", "r", encoding="utf-8") as prompt_file:
 
 llm = Llama(
     model_path="microsoft_Phi-4-mini-instruct-Q4_K_M.gguf",
-    n_ctx=2048,
+    n_ctx=4096,
     n_threads=4,
     verbose=False,
 )
