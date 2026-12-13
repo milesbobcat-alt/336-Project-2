@@ -1,0 +1,261 @@
+HMDA PROJECT 2 DATABASE SCHEMA AND SQL-GENERATION INSTRUCTIONS
+
+DATABASE CONTEXT
+This is the normalized HMDA New Jersey 2017 database created for Project 2.
+The main application table contains one row per mortgage application.
+Generate PostgreSQL queries using the exact table and column names below.
+
+IMPORTANT SQL RULES
+- Generate exactly one PostgreSQL SELECT query.
+- Do not generate INSERT, UPDATE, DELETE, DROP, ALTER, CREATE, TRUNCATE, or any other modifying statement.
+- Use only tables and columns defined in this schema.
+- Use explicit JOIN ... ON conditions when joining tables.
+- Do not join tables unless needed to answer the question.
+- For a question asking for a count, use COUNT(*), unless distinct applications are specifically required.
+- The unique application identifier is p2_application.sequence_number.
+- For application-level counts after joining to one-to-many tables (race or denial), use COUNT(DISTINCT p2_application.sequence_number) to avoid counting an application more than once.
+- For questions asking for the most common item, group by the relevant code/name and order by COUNT(*) DESC; use LIMIT 1 unless the user asks for ties or multiple results.
+- For averages, use AVG(column). Income and loan amounts are stored in thousands of dollars in their respective columns; preserve the database's units unless the question asks for conversion.
+- Loan amount is p2_application.loan_amount_000s.
+- Applicant income is p2_application.applicant_income_000s.
+- Owner occupancy descriptions are in p2_owner_occupancy.owner_occupancy_name.
+- Denial reasons are stored in p2_application_denial and their descriptions are in p2_denial_reason.
+- Race values are stored in p2_application_race / p2_application_co_race, with descriptions in p2_applicant_race / p2_co_applicant_race.
+- Location attributes are stored in p2_location and referenced by p2_application.location_id.
+- When a query asks for owner-occupied applications, join p2_owner_occupancy on owner_occupancy and filter using the matching owner_occupancy_name (or code if the question specifies a code). Do not guess a code from memory.
+- If a query returns individual rows rather than an aggregate, include LIMIT 100 unless the user specifies a different limit.
+- Return only the SQL inside <sql> and </sql> tags. Do not include Markdown fences or explanations.
+- End the generated SQL with a semicolon.
+
+TABLE DEFINITIONS
+
+CREATE TABLE p2_agency (
+    agency_code INTEGER PRIMARY KEY,
+    agency_name TEXT,
+    agency_abbr TEXT
+);
+
+CREATE TABLE p2_loan_type (
+    loan_type INTEGER PRIMARY KEY,
+    loan_type_name TEXT
+);
+
+CREATE TABLE p2_property_type (
+    property_type INTEGER PRIMARY KEY,
+    property_type_name TEXT
+);
+
+CREATE TABLE p2_loan_purpose (
+    loan_purpose INTEGER PRIMARY KEY,
+    loan_purpose_name TEXT
+);
+
+CREATE TABLE p2_owner_occupancy (
+    owner_occupancy INTEGER PRIMARY KEY,
+    owner_occupancy_name TEXT
+);
+
+CREATE TABLE p2_preapproval (
+    preapproval INTEGER PRIMARY KEY,
+    preapproval_name TEXT
+);
+
+CREATE TABLE p2_action_taken (
+    action_taken INTEGER PRIMARY KEY,
+    action_taken_name TEXT
+);
+
+CREATE TABLE p2_msamd (
+    msamd INTEGER PRIMARY KEY,
+    msamd_name TEXT
+);
+
+CREATE TABLE p2_state (
+    state_code INTEGER PRIMARY KEY,
+    state_name TEXT,
+    state_abbr TEXT
+);
+
+CREATE TABLE p2_county (
+    state_code INTEGER REFERENCES p2_state(state_code),
+    county_code INTEGER,
+    county_name TEXT,
+    PRIMARY KEY (state_code, county_code)
+);
+
+CREATE TABLE p2_applicant_ethnicity (
+    applicant_ethnicity INTEGER PRIMARY KEY,
+    applicant_ethnicity_name TEXT
+);
+
+CREATE TABLE p2_co_applicant_ethnicity (
+    co_applicant_ethnicity INTEGER PRIMARY KEY,
+    co_applicant_ethnicity_name TEXT
+);
+
+CREATE TABLE p2_applicant_sex (
+    applicant_sex INTEGER PRIMARY KEY,
+    applicant_sex_name TEXT
+);
+
+CREATE TABLE p2_co_applicant_sex (
+    co_applicant_sex INTEGER PRIMARY KEY,
+    co_applicant_sex_name TEXT
+);
+
+CREATE TABLE p2_applicant_race (
+    applicant_race INTEGER PRIMARY KEY,
+    applicant_race_name TEXT
+);
+
+CREATE TABLE p2_co_applicant_race (
+    co_applicant_race INTEGER PRIMARY KEY,
+    co_applicant_race_name TEXT
+);
+
+CREATE TABLE p2_purchaser_type (
+    purchaser_type INTEGER PRIMARY KEY,
+    purchaser_type_name TEXT
+);
+
+CREATE TABLE p2_denial_reason (
+    denial_reason INTEGER PRIMARY KEY,
+    denial_reason_name TEXT
+);
+
+CREATE TABLE p2_hoepa_status (
+    hoepa_status INTEGER PRIMARY KEY,
+    hoepa_status_name TEXT
+);
+
+CREATE TABLE p2_lien_status (
+    lien_status INTEGER PRIMARY KEY,
+    lien_status_name TEXT
+);
+
+CREATE TABLE p2_null_only_fields (
+    singleton_id SMALLINT PRIMARY KEY CHECK (singleton_id = 1),
+    edit_status INTEGER,
+    edit_status_name TEXT,
+    application_date_indicator INTEGER
+);
+
+CREATE TABLE p2_location (
+    location_id SERIAL PRIMARY KEY,
+    county_code INTEGER,
+    msamd INTEGER REFERENCES p2_msamd(msamd),
+    state_code INTEGER REFERENCES p2_state(state_code),
+    census_tract_number NUMERIC(12, 2),
+    population INTEGER,
+    minority_population NUMERIC,
+    hud_median_family_income INTEGER,
+    tract_to_msamd_income NUMERIC,
+    number_of_owner_occupied_units INTEGER,
+    number_of_1_to_4_family_units INTEGER,
+    FOREIGN KEY (state_code, county_code)
+        REFERENCES p2_county(state_code, county_code)
+);
+
+CREATE TABLE p2_application (
+    sequence_number INTEGER PRIMARY KEY,
+    as_of_year INTEGER,
+    respondent_id TEXT,
+    agency_code INTEGER REFERENCES p2_agency(agency_code),
+    loan_type INTEGER REFERENCES p2_loan_type(loan_type),
+    property_type INTEGER REFERENCES p2_property_type(property_type),
+    loan_purpose INTEGER REFERENCES p2_loan_purpose(loan_purpose),
+    owner_occupancy INTEGER REFERENCES p2_owner_occupancy(owner_occupancy),
+    loan_amount_000s NUMERIC(12, 3),
+    preapproval INTEGER REFERENCES p2_preapproval(preapproval),
+    action_taken INTEGER REFERENCES p2_action_taken(action_taken),
+    applicant_ethnicity INTEGER
+        REFERENCES p2_applicant_ethnicity(applicant_ethnicity),
+    co_applicant_ethnicity INTEGER
+        REFERENCES p2_co_applicant_ethnicity(co_applicant_ethnicity),
+    applicant_sex INTEGER REFERENCES p2_applicant_sex(applicant_sex),
+    co_applicant_sex INTEGER
+        REFERENCES p2_co_applicant_sex(co_applicant_sex),
+    applicant_income_000s INTEGER,
+    purchaser_type INTEGER REFERENCES p2_purchaser_type(purchaser_type),
+    rate_spread NUMERIC(10, 3),
+    hoepa_status INTEGER REFERENCES p2_hoepa_status(hoepa_status),
+    lien_status INTEGER REFERENCES p2_lien_status(lien_status),
+    location_id INTEGER NOT NULL REFERENCES p2_location(location_id)
+);
+
+CREATE TABLE p2_application_race (
+    sequence_number INTEGER REFERENCES p2_application(sequence_number),
+    applicant_race INTEGER NOT NULL REFERENCES p2_applicant_race(applicant_race),
+    applicant_race_num INTEGER CHECK (applicant_race_num BETWEEN 1 AND 5),
+    PRIMARY KEY (sequence_number, applicant_race_num)
+);
+
+CREATE TABLE p2_application_co_race (
+    sequence_number INTEGER REFERENCES p2_application(sequence_number),
+    co_applicant_race INTEGER NOT NULL
+        REFERENCES p2_co_applicant_race(co_applicant_race),
+    co_applicant_race_num INTEGER CHECK (co_applicant_race_num BETWEEN 1 AND 5),
+    PRIMARY KEY (sequence_number, co_applicant_race_num)
+);
+
+CREATE TABLE p2_application_denial (
+    sequence_number INTEGER REFERENCES p2_application(sequence_number),
+    denial_reason INTEGER NOT NULL REFERENCES p2_denial_reason(denial_reason),
+    denial_reason_num INTEGER CHECK (denial_reason_num BETWEEN 1 AND 3),
+    PRIMARY KEY (sequence_number, denial_reason_num)
+);
+
+SAMPLE INSERT STATEMENTS
+These are representative INSERT ... SELECT patterns copied from the Project 2 normalization script.
+They show that lookup-table values are loaded from the preliminary source table.
+
+INSERT INTO p2_agency (agency_code, agency_name, agency_abbr)
+SELECT DISTINCT agency_code, agency_name, agency_abbr
+FROM preliminary
+WHERE agency_code IS NOT NULL;
+
+INSERT INTO p2_owner_occupancy (owner_occupancy, owner_occupancy_name)
+SELECT DISTINCT owner_occupancy, owner_occupancy_name
+FROM preliminary
+WHERE owner_occupancy IS NOT NULL;
+
+INSERT INTO p2_denial_reason (denial_reason, denial_reason_name)
+SELECT DISTINCT reason_code, reason_name
+FROM (
+    SELECT denial_reason_1 AS reason_code,
+           denial_reason_name_1 AS reason_name
+    FROM preliminary
+    UNION ALL
+    SELECT denial_reason_2, denial_reason_name_2 FROM preliminary
+    UNION ALL
+    SELECT denial_reason_3, denial_reason_name_3 FROM preliminary
+) AS denial_reason_codes
+WHERE reason_code IS NOT NULL;
+
+KEY RELATIONSHIPS / JOIN GUIDE
+- p2_application.agency_code = p2_agency.agency_code
+- p2_application.loan_type = p2_loan_type.loan_type
+- p2_application.property_type = p2_property_type.property_type
+- p2_application.loan_purpose = p2_loan_purpose.loan_purpose
+- p2_application.owner_occupancy = p2_owner_occupancy.owner_occupancy
+- p2_application.preapproval = p2_preapproval.preapproval
+- p2_application.action_taken = p2_action_taken.action_taken
+- p2_application.applicant_ethnicity = p2_applicant_ethnicity.applicant_ethnicity
+- p2_application.co_applicant_ethnicity = p2_co_applicant_ethnicity.co_applicant_ethnicity
+- p2_application.applicant_sex = p2_applicant_sex.applicant_sex
+- p2_application.co_applicant_sex = p2_co_applicant_sex.co_applicant_sex
+- p2_application.purchaser_type = p2_purchaser_type.purchaser_type
+- p2_application.hoepa_status = p2_hoepa_status.hoepa_status
+- p2_application.lien_status = p2_lien_status.lien_status
+- p2_application.location_id = p2_location.location_id
+- p2_location.msamd = p2_msamd.msamd
+- p2_location.state_code = p2_state.state_code
+- p2_location.(state_code, county_code) references p2_county.(state_code, county_code)
+- p2_application_race.sequence_number = p2_application.sequence_number
+- p2_application_race.applicant_race = p2_applicant_race.applicant_race
+- p2_application_co_race.sequence_number = p2_application.sequence_number
+- p2_application_co_race.co_applicant_race = p2_co_applicant_race.co_applicant_race
+- p2_application_denial.sequence_number = p2_application.sequence_number
+- p2_application_denial.denial_reason = p2_denial_reason.denial_reason
+
+END OF SCHEMA PROMPT
